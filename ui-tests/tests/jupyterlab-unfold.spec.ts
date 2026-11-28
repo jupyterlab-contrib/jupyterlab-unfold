@@ -81,6 +81,47 @@ test.describe.serial('jupyterlab-unfold', () => {
     );
   });
 
+  test('should not save the workspace when a refresh changes nothing', async ({
+    page
+  }) => {
+    let workspace = { data: {}, metadata: { id: 'default' } };
+    const saves: string[] = [];
+    await page.route(/.*\/api\/workspaces.*/, (route, request) => {
+      if (request.method() === 'GET') {
+        route.fulfill({
+          status: 200,
+          body: JSON.stringify(workspace)
+        });
+      } else if (request.method() === 'PUT') {
+        workspace = request.postDataJSON();
+        saves.push(request.url());
+        route.fulfill({ status: 204 });
+      } else {
+        route.continue();
+      }
+    });
+
+    await page.goto(`${TARGET_URL}/lab`);
+    await page.waitForSelector('#jupyterlab-splash', { state: 'detached' });
+    await page.waitForSelector('div[role="main"] >> text=Launcher');
+
+    // Let time for JupyterLab to finish rendering, and for the first saves.
+    await page.hover(item('dir1'));
+    await page.waitForTimeout(2000);
+    saves.length = 0;
+
+    // The file browser refreshes every 10 seconds; three refreshes here.
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate(() =>
+        (window as any).jupyterapp.commands.execute('filebrowser:refresh')
+      );
+      await page.waitForTimeout(1000);
+    }
+    await page.waitForTimeout(2000);
+
+    expect(saves).toEqual([]);
+  });
+
   test('should open file', async ({ page }) => {
     let workspace = {
       data: {
