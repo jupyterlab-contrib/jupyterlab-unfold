@@ -6,7 +6,11 @@ import { ArrayExt, toArray } from '@lumino/algorithm';
 
 import { ElementExt } from '@lumino/domutils';
 
-import { PromiseDelegate, ReadonlyJSONObject } from '@lumino/coreutils';
+import {
+  JSONExt,
+  PromiseDelegate,
+  ReadonlyJSONObject
+} from '@lumino/coreutils';
 
 import { Signal } from '@lumino/signaling';
 
@@ -475,7 +479,13 @@ export class FilterFileTreeBrowserModel extends FilterFileBrowserModel {
       content: result
     });
 
-    if (this._savedState && this._stateKey) {
+    // A refresh runs every few seconds, and each save sends the workspace.
+    if (
+      this._savedState &&
+      this._stateKey &&
+      !JSONExt.deepEqual(this.openState, this._savedOpenState)
+    ) {
+      this._savedOpenState = { ...this.openState };
       void this._savedState.save(this._stateKey, { openState: this.openState });
     }
 
@@ -538,6 +548,8 @@ export class FilterFileTreeBrowserModel extends FilterFileBrowserModel {
       this.openState = (value as ReadonlyJSONObject)['openState'] as {
         [path: string]: boolean;
       };
+      // What was just read is saved already.
+      this._savedOpenState = { ...this.openState };
       await this.cd(this.rootPath);
     } catch (error) {
       await this.cd(this.rootPath);
@@ -644,6 +656,8 @@ export class FilterFileTreeBrowserModel extends FilterFileBrowserModel {
   private _path: string;
   private contentManager: Contents.IManager;
   private openState: { [path: string]: boolean } = {};
+  // The open folders as last saved to the state database.
+  private _savedOpenState: { [path: string]: boolean } | null = null;
 }
 
 /**
