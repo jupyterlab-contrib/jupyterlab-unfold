@@ -72,18 +72,6 @@ const fileBrowserFactory: JupyterFrontEndPlugin<IFileBrowserFactory> = {
           .composite as boolean;
       });
 
-      // check the url in iframe and open
-      app.restored.then(async () => {
-        const windowPathname = window.location.pathname;
-        const treeIndex = windowPathname.indexOf('/tree/');
-        let path = windowPathname.substring(treeIndex + '/tree/'.length);
-        path = decodeURIComponent(path);
-        const content = await app.serviceManager.contents.get(path);
-        if (content.type !== 'directory') {
-          docManager.open(path);
-        }
-      });
-
       // Track the newly created file browser.
       void tracker.add(widget);
 
