@@ -119,4 +119,44 @@ test.describe.serial('jupyterlab-unfold', () => {
       'open-file211.png'
     );
   });
+
+  test('should open the file of the address in one tab', async ({ page }) => {
+    let workspace = { data: {}, metadata: { id: 'default' } };
+    await page.route(/.*\/api\/workspaces.*/, (route, request) => {
+      if (request.method() === 'GET') {
+        route.fulfill({
+          status: 200,
+          body: JSON.stringify(workspace)
+        });
+      } else if (request.method() === 'PUT') {
+        workspace = request.postDataJSON();
+        route.fulfill({ status: 204 });
+      } else {
+        route.continue();
+      }
+    });
+    const tabs = page.locator(`${TABS_LOCATOR} .lm-TabBar-tab`, {
+      hasText: 'file11.txt'
+    });
+    const load = async () => {
+      await page.goto(`${TARGET_URL}/lab/tree/dir1/file11.txt`);
+      await page.waitForSelector('#jupyterlab-splash', { state: 'detached' });
+      await page.evaluate(() => (window as any).jupyterapp.restored);
+      // Let time for a second tab to open.
+      await page.waitForTimeout(2000);
+    };
+
+    // A link to the file opens it.
+    await load();
+    expect(await tabs.count()).toBe(1);
+
+    // Loading the address again restores that tab, with no second one.
+    await expect
+      .poll(() =>
+        String((workspace.data as any)['layout-restorer:data']?.main?.current)
+      )
+      .toContain('dir1/file11.txt');
+    await load();
+    expect(await tabs.count()).toBe(1);
+  });
 });
